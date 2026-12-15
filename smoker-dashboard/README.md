@@ -40,8 +40,9 @@ Pick one:
   add the official power supply, a cooler and a good microSD card (32 GB+,
   A2 rated). Follow [the Raspberry Pi install guide](https://www.home-assistant.io/installation/raspberrypi).
   Pick this if you already own one or like tinkering.
-- **Not a Raspberry Pi 3 (or older).** The standard Home Assistant install no
-  longer supports it. It only has 1 GB of RAM, and 32-bit support ended in 2025.12.
+- **Raspberry Pi 3.** The standard Home Assistant install no longer supports it
+  (only 1 GB of RAM). It can still run Home Assistant through Docker, which is more
+  hands-on and slower. Follow the separate [Pi 3 guide](PI3.md) instead of this one.
 - **An old PC or mini PC you already have.** See the [install options](https://www.home-assistant.io/installation/).
 
 Either way, use a **wired Ethernet** connection to your router and leave the box
