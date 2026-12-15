@@ -1,0 +1,180 @@
+# Smoker dashboard package for Home Assistant
+#
+# Wraps the Traeger integration's entities in simple "smoker_*" sensors and
+# adds phone alerts. The dashboard (dashboard.yaml) only uses the smoker_*
+# sensors, so this is the only file you need to edit.
+#
+# BEFORE YOU USE IT, find and replace these two placeholders:
+#   GRILLID         -> your grill's ID, lower case (e.g. 0123456789ab)
+#   YOUR_PHONE      -> your phone's notify name (e.g. brunos_iphone)
+# See the setup guide (../README.md), step 6, for where to find both.
+#
+# Temperatures are assumed to be in °F, like the Traeger app.
+
+template:
+  - sensor:
+      - name: "Smoker pit temperature"
+        unique_id: smoker_pit_temp
+        unit_of_measurement: "°F"
+        device_class: temperature
+        state_class: measurement
+        state: "{{ state_attr('climate.traeger_GRILLID_climate', 'current_temperature') }}"
+        availability: "{{ state_attr('climate.traeger_GRILLID_climate', 'current_temperature') is number }}"
+
+      - name: "Smoker pit target"
+        unique_id: smoker_pit_target
+        unit_of_measurement: "°F"
+        device_class: temperature
+        state_class: measurement
+        state: "{{ state_attr('climate.traeger_GRILLID_climate', 'temperature') }}"
+        availability: "{{ state_attr('climate.traeger_GRILLID_climate', 'temperature') is number }}"
+
+      - name: "Smoker probe temperature"
+        unique_id: smoker_probe_temp
+        unit_of_measurement: "°F"
+        device_class: temperature
+        state_class: measurement
+        state: "{{ state_attr('climate.GRILLID_probe_p0', 'current_temperature') }}"
+        availability: "{{ state_attr('climate.GRILLID_probe_p0', 'current_temperature') is number }}"
+
+      - name: "Smoker probe target"
+        unique_id: smoker_probe_target
+        unit_of_measurement: "°F"
+        device_class: temperature
+        state_class: measurement
+        state: "{{ state_attr('climate.GRILLID_probe_p0', 'temperature') }}"
+        availability: "{{ state_attr('climate.GRILLID_probe_p0', 'temperature') is number }}"
+
+      - name: "Smoker grill state"
+        unique_id: smoker_grill_state
+        icon: mdi:grill
+        state: "{{ states('sensor.traeger_GRILLID_grill_state') }}"
+
+      - name: "Smoker heating state"
+        unique_id: smoker_heating_state
+        icon: mdi:fire
+        state: "{{ states('sensor.traeger_GRILLID_heating_state') }}"
+
+      - name: "Smoker probe state"
+        unique_id: smoker_probe_state
+        icon: mdi:thermometer-probe
+        state: "{{ states('sensor.GRILLID_probe_state_p0') }}"
+
+      - name: "Smoker pellet level"
+        unique_id: smoker_pellet_level
+        unit_of_measurement: "%"
+        icon: mdi:barrel
+        state: "{{ states('sensor.traeger_GRILLID_pellet_level') }}"
+        availability: "{{ states('sensor.traeger_GRILLID_pellet_level') | is_number }}"
+
+automation:
+  - id: smoker_probe_almost_done
+    alias: "Smoker: probe almost done"
+    description: "Probe is within 5°F of its target."
+    triggers:
+      - trigger: state
+        entity_id: sensor.smoker_probe_state
+        to: "close"
+    actions:
+      - action: notify.mobile_app_YOUR_PHONE
+        data:
+          title: "Almost done"
+          message: >-
+            Probe is at {{ states('sensor.smoker_probe_temperature') }}°F,
+            target {{ states('sensor.smoker_probe_target') }}°F.
+
+  - id: smoker_probe_done
+    alias: "Smoker: probe reached target"
+    triggers:
+      - trigger: state
+        entity_id: sensor.smoker_probe_state
+        to: "at_temp"
+    actions:
+      - action: notify.mobile_app_YOUR_PHONE
+        data:
+          title: "Meat is ready"
+          message: >-
+            Probe reached {{ states('sensor.smoker_probe_temperature') }}°F
+            (target {{ states('sensor.smoker_probe_target') }}°F).
+          data:
+            push:
+              interruption-level: time-sensitive
+            priority: high
+
+  - id: smoker_probe_fell_out
+    alias: "Smoker: probe fell out"
+    description: "Probe reads above 215°F, so it is probably not in the meat."
+    triggers:
+      - trigger: state
+        entity_id: sensor.smoker_probe_state
+        to: "fell_out"
+    actions:
+      - action: notify.mobile_app_YOUR_PHONE
+        data:
+          title: "Check the probe"
+          message: >-
+            Probe reads {{ states('sensor.smoker_probe_temperature') }}°F.
+            It may have fallen out of the meat.
+
+  - id: smoker_pit_drift
+    alias: "Smoker: pit temperature drifting"
+    description: >-
+      The grill was holding temperature but has been more than 20°F off its
+      set temperature for 5 minutes (lid open, out of pellets, wind...).
+    triggers:
+      - trigger: state
+        entity_id: sensor.smoker_heating_state
+        to:
+          - "over_temp"
+          - "under_temp"
+        for: "00:05:00"
+    actions:
+      - action: notify.mobile_app_YOUR_PHONE
+        data:
+          title: "Pit temperature off"
+          message: >-
+            Pit is {{ states('sensor.smoker_pit_temperature') }}°F,
+            set to {{ states('sensor.smoker_pit_target') }}°F
+            ({{ 'too hot' if is_state('sensor.smoker_heating_state', 'over_temp') else 'too cold' }}).
+
+  - id: smoker_offline_during_cook
+    alias: "Smoker: grill went offline during a cook"
+    triggers:
+      - trigger: state
+        entity_id: sensor.smoker_grill_state
+        from:
+          - "igniting"
+          - "preheating"
+          - "manual_cook"
+          - "custom_cook"
+        to:
+          - "offline"
+          - "unavailable"
+          - "unknown"
+        for: "00:03:00"
+    actions:
+      - action: notify.mobile_app_YOUR_PHONE
+        data:
+          title: "Grill offline"
+          message: >-
+            The grill stopped reporting in the middle of a cook. Check its
+            power and WiFi.
+
+  - id: smoker_pellets_low
+    alias: "Smoker: pellets low"
+    triggers:
+      - trigger: numeric_state
+        entity_id: sensor.smoker_pellet_level
+        below: 20
+    conditions:
+      - condition: state
+        entity_id: sensor.smoker_grill_state
+        state:
+          - "preheating"
+          - "manual_cook"
+          - "custom_cook"
+    actions:
+      - action: notify.mobile_app_YOUR_PHONE
+        data:
+          title: "Pellets low"
+          message: "Hopper is at {{ states('sensor.smoker_pellet_level') }}%. Time to top up."

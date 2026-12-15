@@ -1,0 +1,97 @@
+# Smoker dashboard for Home Assistant
+#
+# Paste this whole file into a new dashboard's raw configuration editor
+# (setup guide step 8). It only uses the smoker_* sensors created by
+# smoker_package.yaml, so it needs no editing.
+
+title: Smoker
+views:
+  - title: Smoker
+    path: smoker
+    icon: mdi:grill
+    type: sections
+    max_columns: 3
+    sections:
+      - type: grid
+        cards:
+          - type: heading
+            heading: Right now
+          - type: tile
+            entity: sensor.smoker_grill_state
+            name: Grill
+          - type: tile
+            entity: sensor.smoker_heating_state
+            name: Heating
+          - type: gauge
+            entity: sensor.smoker_pit_temperature
+            name: Pit
+            min: 0
+            max: 500
+            needle: true
+            severity:
+              green: 0
+              yellow: 300
+              red: 450
+          - type: gauge
+            entity: sensor.smoker_probe_temperature
+            name: Probe
+            min: 0
+            max: 220
+            needle: true
+            severity:
+              green: 0
+              yellow: 190
+              red: 205
+          - type: tile
+            entity: sensor.smoker_pit_target
+            name: Pit set to
+          - type: tile
+            entity: sensor.smoker_probe_target
+            name: Probe target
+          - type: tile
+            entity: sensor.smoker_probe_state
+            name: Probe status
+          - type: tile
+            entity: sensor.smoker_pellet_level
+            name: Pellets
+
+      - type: grid
+        column_span: 2
+        cards:
+          - type: heading
+            heading: This cook
+          - type: history-graph
+            title: Pit vs set temperature
+            hours_to_show: 12
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.smoker_pit_temperature
+                name: Pit
+              - entity: sensor.smoker_pit_target
+                name: Set
+          - type: history-graph
+            title: Probe vs target
+            hours_to_show: 12
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.smoker_probe_temperature
+                name: Probe
+              - entity: sensor.smoker_probe_target
+                name: Target
+          - type: statistics-graph
+            title: Past week (hourly averages)
+            days_to_show: 7
+            period: hour
+            stat_types:
+              - mean
+              - max
+            chart_type: line
+            grid_options:
+              columns: full
+            entities:
+              - entity: sensor.smoker_pit_temperature
+                name: Pit
+              - entity: sensor.smoker_probe_temperature
+                name: Probe
